@@ -30,6 +30,25 @@ def block_hours(hourly, block_start):
     return hourly.reindex(hour_blocks)
 
 
+def block_kp(records, block_start):
+    """Return NOAA's Kp for the block that just ended and the block before it.
+
+    Uses one value per 3-hour block (NOAA's Kp forecast feed), matching the
+    one-value-per-block GFZ Kp the model trained on. Looks up by block start
+    time; a missing block comes back as NaN instead of an error.
+    """
+    df = pd.DataFrame(records)
+    df['time_tag'] = pd.to_datetime(df['time_tag'])
+    kp_by_block = df.set_index('time_tag')['kp']
+    prev_block = block_start - pd.Timedelta(hours=3)
+    kp_values = kp_by_block.reindex([prev_block, block_start])
+    return {
+        'prev_kp': kp_values[prev_block],
+        'kp': kp_values[block_start],
+    }
+
+
+
 def block_features(block):
     """Turn a blocks 3 hourly rows into the 8 solar wind features, utilizing the same rules as training_blocks_v2"""
     return {
@@ -55,3 +74,6 @@ if __name__ == '__main__':
     block = block_hours(hourly, pd.Timestamp('2026-12-06 15:00'))
     print(block)
     print(block_features(block))
+
+    forecast_records = requests.get('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', timeout=10).json()
+    print(block_kp(forecast_records, pd.Timestamp('2026-12-06 15:00')))
