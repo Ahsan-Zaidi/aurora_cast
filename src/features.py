@@ -30,15 +30,28 @@ def block_hours(hourly, block_start):
     return hourly.reindex(hour_blocks)
 
 
+def block_features(block):
+    """Turn a blocks 3 hourly rows into the 8 solar wind features, utilizing the same rules as training_blocks_v2"""
+    return {
+        'min_bz': block['bz_gsm'].min(),
+        'max_bt': block['bt'].max(),
+        'avg_speed': block['proton_speed'].mean(),
+        'avg_density': block['proton_density'].mean(),
+        'last_speed': block['proton_speed'].iloc[-1],
+        'last_bz': block['bz_gsm'].iloc[-1],
+        'last_bt': block['bt'].iloc[-1],
+        'last_density': block['proton_density'].iloc[-1],
+    }
+
+
 if __name__ == '__main__':
     import requests
-    records = requests.get('https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json', timeout=10).json()
-    hourly = hourly_means(records, ['proton_speed', 'proton_density'])
-    print(hourly.tail())
-    print(f'{len(records)} records → {len(hourly)} hours')
+    wind_records = requests.get('https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json', timeout=10).json()
+    mag_records = requests.get('https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json', timeout=10).json()
+    hourly_wind = hourly_means(wind_records, ['proton_speed', 'proton_density'])
+    hourly_mag = hourly_means(mag_records, ['bz_gsm', 'bt'])
+    hourly = hourly_wind.join(hourly_mag, how='outer')
 
-    print(last_block_start(pd.Timestamp('2026-12-06 21:05')))
-    print(last_block_start(pd.Timestamp('2026-12-06 21:00:00')))
-
-    print(block_hours(hourly, pd.Timestamp('2026-12-06 15:00')))
-    print(block_hours(hourly, pd.Timestamp('2026-12-01 00:00')))
+    block = block_hours(hourly, pd.Timestamp('2026-12-06 15:00'))
+    print(block)
+    print(block_features(block))
